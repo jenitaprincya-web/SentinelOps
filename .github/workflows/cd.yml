@@ -35,7 +35,9 @@ jobs:
           pip install ruff yamllint
           ruff check ai-triage services/brain-api services/brain-worker
           yamllint -d "{extends: relaxed, rules: {line-length: disable}}" .github/workflows monitoring
-          python -m pytest ai-triage/tests services/brain-api/tests services/brain-worker/tests -v
+          (cd ai-triage && python -m pytest -v)
+          (cd services/brain-api && python -m pytest -v)
+          (cd services/brain-worker && python -m pytest -v)
 
       - name: Set up Java 21
         uses: actions/setup-java@v4

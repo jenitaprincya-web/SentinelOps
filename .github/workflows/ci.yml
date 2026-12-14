@@ -40,15 +40,16 @@ jobs:
       - name: Run Python unit tests
         run: |
           mkdir -p reports
-          pytest ai-triage/tests services/brain-api/tests services/brain-worker/tests \
-            --junitxml=reports/python-junit.xml -v
+          (cd ai-triage && python -m pytest --junitxml=../reports/ai-triage-junit.xml -v)
+          (cd services/brain-api && python -m pytest --junitxml=../../reports/brain-api-junit.xml -v)
+          (cd services/brain-worker && python -m pytest --junitxml=../../reports/brain-worker-junit.xml -v)
 
       - name: Upload Python test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: python-test-results
-          path: reports/python-junit.xml
+          path: reports/
 
   java-tests:
     name: Java JUnit Tests
