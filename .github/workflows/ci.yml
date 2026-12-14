@@ -150,12 +150,23 @@ jobs:
           docker build -f docker/brain-worker.Dockerfile -t sentinelops/brain-worker:ci .
           docker build -f docker/ai-triage.Dockerfile -t sentinelops/ai-triage:ci .
 
+      - name: Set up Python 3.12 for integration tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Validate Docker Compose & run integration smoke test
         run: |
+          pip install pytest httpx
           cp .env.example .env
           docker compose config -q
-          docker compose up -d postgres localstack brain-api ai-triage gateway brain-worker
-          sleep 20
+          docker compose up -d
+          for i in $(seq 1 24); do
+            if curl -fsS http://localhost:8082/api/v1/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 5
+          done
           python -m pytest tests/integration -v || (docker compose logs && exit 1)
           docker compose down
 
