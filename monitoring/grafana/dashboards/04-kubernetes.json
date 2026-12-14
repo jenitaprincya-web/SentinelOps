@@ -1,0 +1,81 @@
+{
+  "uid": "sentinel-kubernetes",
+  "title": "04 - Sentinel Kubernetes & EKS",
+  "tags": ["sentinel-ops", "kubernetes", "eks"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Pod CPU Usage (cores)",
+      "type": "timeseries",
+      "gridPos": {"h": 7, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"sentinel-.*\"}[5m]))",
+          "legendFormat": "{{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Pod Memory Working Set (bytes)",
+      "type": "timeseries",
+      "gridPos": {"h": 7, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"sentinel-.*\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "bytes"}}
+    },
+    {
+      "id": 3,
+      "title": "Pod Restarts (kube-state-metrics)",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 8, "x": 0, "y": 7},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum(kube_pod_container_status_restarts_total{namespace=~\"sentinel-.*\"}) or vector(0)",
+          "legendFormat": "Restarts"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "HPA Current vs Desired Replicas",
+      "type": "timeseries",
+      "gridPos": {"h": 6, "w": 8, "x": 8, "y": 7},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"sentinel-.*\"}",
+          "legendFormat": "Current ({{horizontalpodautoscaler}})"
+        },
+        {
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"sentinel-.*\"}",
+          "legendFormat": "Desired ({{horizontalpodautoscaler}})"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Pending Pods",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 8, "x": 16, "y": 7},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum(kube_pod_status_phase{namespace=~\"sentinel-.*\",phase=\"Pending\"}) or vector(0)",
+          "legendFormat": "Pending Pods"
+        }
+      ]
+    }
+  ]
+}

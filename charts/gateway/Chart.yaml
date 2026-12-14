@@ -1,0 +1,6 @@
+apiVersion: v2
+name: sentinel-gateway
+description: Helm chart for Sentinel Gateway (Spring Boot telemetry ingestion and routing service)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

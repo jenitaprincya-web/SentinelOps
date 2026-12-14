@@ -1,0 +1,79 @@
+{
+  "uid": "sentinel-dora-metrics",
+  "title": "05 - Sentinel DORA Engineering Metrics",
+  "tags": ["sentinel-ops", "dora", "cicd"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Deployment Frequency (Total Deployments)",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum(sentinel_dora_deployments_total)",
+          "legendFormat": "Deployments"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Change Failure Rate (%)",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "(sum(sentinel_dora_deployments_total{outcome=\"failed\"}) / clamp_min(sum(sentinel_dora_deployments_total), 1)) * 100",
+          "legendFormat": "CFR %"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "percent"}}
+    },
+    {
+      "id": 3,
+      "title": "Mean Time to Recovery (MTTR)",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sentinel_dora_mttr_seconds",
+          "legendFormat": "MTTR (s)"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 4,
+      "title": "Median Lead Time for Changes",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(sentinel_dora_lead_time_seconds_bucket[1h])) by (le)) or vector(0)",
+          "legendFormat": "Lead Time p50"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 5,
+      "title": "Deployments by Environment & Outcome",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 6},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum by (environment, outcome) (sentinel_dora_deployments_total)",
+          "legendFormat": "{{environment}} - {{outcome}}"
+        }
+      ]
+    }
+  ]
+}

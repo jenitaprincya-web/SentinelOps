@@ -1,0 +1,90 @@
+{
+  "uid": "sentinel-ml-health",
+  "title": "03 - Sentinel ML & AI Triage Health",
+  "tags": ["sentinel-ops", "ml", "ai-triage"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Brain Inference Latency (p50 / p95 / p99)",
+      "type": "timeseries",
+      "gridPos": {"h": 7, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(sentinel_brain_inference_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(sentinel_brain_inference_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(sentinel_brain_inference_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p99"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 2,
+      "title": "Anomaly Detection Rate by Severity",
+      "type": "timeseries",
+      "gridPos": {"h": 7, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum by (severity) (rate(sentinel_brain_anomalies_detected_total[5m]))",
+          "legendFormat": "{{severity}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Model & Upstream Errors",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 7},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum(sentinel_brain_model_errors_total) or vector(0)",
+          "legendFormat": "Model Errors"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Feature Drift Indicator by Service",
+      "type": "timeseries",
+      "gridPos": {"h": 6, "w": 9, "x": 6, "y": 7},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sentinel_brain_drift_score",
+          "legendFormat": "{{service_name}}"
+        }
+      ],
+      "fieldConfig": {"defaults": {"min": 0, "max": 1}}
+    },
+    {
+      "id": 5,
+      "title": "AI Triage Requests & Redactions",
+      "type": "timeseries",
+      "gridPos": {"h": 6, "w": 9, "x": 15, "y": 7},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum by (source_type) (sentinel_ai_triage_requests_total)",
+          "legendFormat": "Triage ({{source_type}})"
+        },
+        {
+          "expr": "sentinel_ai_triage_redactions_total",
+          "legendFormat": "Secrets Redacted"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+# Git
+.DS_Store
+Thumbs.db
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+dist/
+build/
+
+# Java / Maven / Gradle
+target/
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+!**/mvnw*
+.gradle/
+build/
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+tfplan
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Helm & Kubernetes
+charts/*/charts/
+charts/*/*.tgz
+kubeconfig*
+
+# Docker & Local Runtime Data
+docker-data/
+postgres-data/
+localstack-data/
+prometheus-data/
+grafana-data/
+
+# IDE & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Reports & Temporary Artifacts
+reports/
+trivy-report*
+checkov-report*
+*.sarif

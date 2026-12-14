@@ -1,0 +1,62 @@
+groups:
+  - name: sentinel_platform_alerts
+    rules:
+      - alert: SentinelServiceDown
+        expr: up{job=~"sentinel-.*"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform-sre
+        annotations:
+          summary: "Sentinel service {{ $labels.job }} is down"
+          description: "Prometheus target {{ $labels.instance }} in job {{ $labels.job }} has been unreachable for more than 1 minute."
+
+      - alert: GatewayHighErrorRate
+        expr: rate(sentinel_gateway_errors_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          service: sentinel-gateway
+        annotations:
+          summary: "High downstream error rate on Sentinel Gateway"
+          description: "Sentinel Gateway downstream error rate exceeded 0.05 errors/sec over the last 5 minutes."
+
+      - alert: GatewayHighP99Latency
+        expr: histogram_quantile(0.99, sum(rate(sentinel_gateway_request_duration_seconds_bucket[5m])) by (le)) > 1.0
+        for: 2m
+        labels:
+          severity: warning
+          service: sentinel-gateway
+        annotations:
+          summary: "Sentinel Gateway p99 latency > 1s"
+          description: "p99 telemetry ingestion latency exceeded 1.0 second."
+
+      - alert: SqsQueueBacklogHigh
+        expr: sentinel_worker_sqs_queue_depth > 100
+        for: 5m
+        labels:
+          severity: warning
+          service: sentinel-brain-worker
+        annotations:
+          summary: "SQS telemetry queue depth above 100 messages"
+          description: "Brain Worker SQS queue depth is {{ $value }} messages; inspect worker scaling or Brain API latency."
+
+      - alert: SqsDlqNonEmpty
+        expr: sentinel_worker_sqs_dlq_count > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: sentinel-brain-worker
+        annotations:
+          summary: "Messages detected in SQS Dead Letter Queue"
+          description: "{{ $value }} telemetry messages moved to DLQ after repeated processing failures."
+
+      - alert: BrainModelDriftHigh
+        expr: sentinel_brain_drift_score > 0.75
+        for: 5m
+        labels:
+          severity: warning
+          service: sentinel-brain-api
+        annotations:
+          summary: "Elevated feature drift on {{ $labels.service_name }}"
+          description: "Sentinel Brain drift score for {{ $labels.service_name }} reached {{ $value }}."

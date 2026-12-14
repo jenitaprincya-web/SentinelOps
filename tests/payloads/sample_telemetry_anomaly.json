@@ -1,0 +1,13 @@
+{
+  "serviceName": "checkout-payment-api",
+  "host": "eks-node-dev-01",
+  "cpuUsage": 92.4,
+  "memoryUsage": 89.1,
+  "latencyMs": 1320.5,
+  "errorRate": 0.08,
+  "status": "degraded",
+  "metadata": {
+    "region": "us-east-1",
+    "pod": "checkout-payment-api-7c9f8b"
+  }
+}

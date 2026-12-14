@@ -1,0 +1,62 @@
+replicaCount: 2
+
+image:
+  repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/sentinel-ops-dev-gateway
+  tag: "sha-latest"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: sentinel-gateway
+  irsaRoleArn: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health
+  host: gateway.sentinelops.local
+
+config:
+  sentinelEnv: dev
+  integrationMode: local
+  brainApiUrl: http://sentinel-brain-api:8000
+  aiTriageUrl: http://sentinel-ai-triage:8090
+  awsRegion: us-east-1
+  sqsQueueName: sentinel-ops-dev-telemetry-queue
+  postgresHost: postgres.sentinel-dev.svc.cluster.local
+  postgresPort: "5432"
+  postgresDb: sentinelops
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 384Mi
+  limits:
+    cpu: 500m
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+
+externalSecrets:
+  enabled: true
+  secretStoreName: aws-secretsmanager
+  remoteSecretKey: sentinel-ops-dev/gateway/webhook
+  dbSecretKey: sentinel-ops-dev/rds/credentials

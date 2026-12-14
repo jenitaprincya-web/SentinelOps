@@ -1,0 +1,22 @@
+{{- if .Values.worker.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: sentinel-brain-worker-sqs
+  labels:
+    {{- include "brain.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: sentinel-brain-worker
+  pollingInterval: 15
+  cooldownPeriod: 60
+  minReplicaCount: {{ .Values.worker.keda.minReplicaCount }}
+  maxReplicaCount: {{ .Values.worker.keda.maxReplicaCount }}
+  triggers:
+    - type: aws-sqs-queue
+      metadata:
+        queueURL: {{ .Values.worker.keda.queueUrl | quote }}
+        queueLength: {{ .Values.worker.keda.queueLength | quote }}
+        awsRegion: {{ .Values.worker.keda.awsRegion | quote }}
+        identityOwner: pod
+{{- end }}

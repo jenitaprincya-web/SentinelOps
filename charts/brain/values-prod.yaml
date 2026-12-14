@@ -1,0 +1,41 @@
+api:
+  replicaCount: 3
+  image:
+    repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/sentinel-ops-prod-brain-api
+  resources:
+    requests:
+      cpu: 300m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1024Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 65
+  pdb:
+    enabled: true
+    minAvailable: 2
+
+worker:
+  replicaCount: 2
+  image:
+    repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/sentinel-ops-prod-brain-worker
+  keda:
+    enabled: true
+    minReplicaCount: 2
+    maxReplicaCount: 20
+    queueLength: "5"
+    queueUrl: "https://sqs.us-east-1.amazonaws.com/000000000000/sentinel-ops-prod-telemetry-queue"
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+config:
+  sqsQueueName: sentinel-ops-prod-telemetry-queue
+  sqsDlqName: sentinel-ops-prod-telemetry-dlq
+
+externalSecrets:
+  enabled: true
+  remoteSecretKey: sentinel-ops-prod/integration/upstreams

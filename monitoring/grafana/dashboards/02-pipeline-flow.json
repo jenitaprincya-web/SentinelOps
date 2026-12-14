@@ -1,0 +1,77 @@
+{
+  "uid": "sentinel-pipeline-flow",
+  "title": "02 - Sentinel Pipeline Flow",
+  "tags": ["sentinel-ops", "sqs", "pipeline"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "SQS Queue Depth (Visible Messages)",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sentinel_worker_sqs_queue_depth",
+          "legendFormat": "Queue Depth"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "SQS Dead Letter Queue (DLQ) Count",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sentinel_worker_sqs_dlq_count",
+          "legendFormat": "DLQ Messages"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "SQS Producer vs Consumer Throughput (msg/s)",
+      "type": "timeseries",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum(rate(sentinel_gateway_sqs_published_total[1m]))",
+          "legendFormat": "Gateway Published/s"
+        },
+        {
+          "expr": "sum(rate(sentinel_worker_messages_consumed_total{status=\"success\"}[1m]))",
+          "legendFormat": "Worker Consumed/s"
+        },
+        {
+          "expr": "sum(rate(sentinel_worker_messages_consumed_total{status=\"error\"}[1m]))",
+          "legendFormat": "Worker Failed/s"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}}
+    },
+    {
+      "id": 4,
+      "title": "Event Processing Latency (p50 / p95)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 6},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(sentinel_worker_processing_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p50 Processing Latency"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(sentinel_worker_processing_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95 Processing Latency"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: sentinel-brain
+description: Helm chart for Sentinel Brain API (FastAPI) and Sentinel Brain Worker (SQS/KEDA consumer)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

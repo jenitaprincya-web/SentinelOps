@@ -1,0 +1,8 @@
+{
+  "environment": "dev",
+  "service_name": "sentinel-gateway",
+  "image_tag": "sha-broken9",
+  "namespace": "sentinel-dev",
+  "reason": "Helm upgrade timed out waiting for readiness probe",
+  "events_or_logs": "Warning Unhealthy Readiness probe failed: Get \"http://10.20.11.42:8080/actuator/health/readiness\": dial tcp 10.20.11.42:8080: connect: connection refused\nBack-off restarting failed container gateway in pod sentinel-gateway-6f8d9b-x4k2p (CrashLoopBackOff)"
+}

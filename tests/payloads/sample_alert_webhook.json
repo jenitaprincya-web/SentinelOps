@@ -1,0 +1,24 @@
+{
+  "status": "firing",
+  "receiver": "sentinel-gateway-webhook",
+  "commonLabels": {
+    "alertname": "GatewayHighP99Latency",
+    "severity": "critical",
+    "service": "sentinel-gateway"
+  },
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "GatewayHighP99Latency",
+        "severity": "critical",
+        "service": "sentinel-gateway"
+      },
+      "annotations": {
+        "summary": "Sentinel Gateway p99 latency > 1s",
+        "description": "p99 telemetry ingestion latency reached 1.42s for 3m on sentinel-gateway."
+      },
+      "startsAt": "2026-12-15T01:20:00Z"
+    }
+  ]
+}

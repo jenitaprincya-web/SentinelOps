@@ -1,0 +1,263 @@
+name: sentinelops
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sentinel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sentinelops}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel_local_dev_pw}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5434}:5432"
+    volumes:
+      - sentinel_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinel} -d ${POSTGRES_DB:-sentinelops}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sentinel-net
+
+  localstack:
+    build:
+      context: .
+      dockerfile: docker/localstack.Dockerfile
+    image: sentinelops/localstack:local
+    container_name: sentinel-localstack
+    restart: unless-stopped
+    environment:
+      SERVICES: sqs,s3,secretsmanager
+      DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+      EAGER_SERVICE_LOADING: "1"
+    ports:
+      - "${LOCALSTACK_HOST_PORT:-4567}:4566"
+    volumes:
+      - sentinel_localstack_data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD-SHELL", "awslocal sqs list-queues | grep -q sentinel-telemetry-queue"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - sentinel-net
+
+  brain-api:
+    build:
+      context: .
+      dockerfile: docker/brain-api.Dockerfile
+    image: sentinelops/brain-api:local
+    container_name: sentinel-brain-api
+    restart: unless-stopped
+    environment:
+      INTEGRATION_MODE: ${INTEGRATION_MODE:-local}
+      FACTORYMIND_UPSTREAM_URL: ${FACTORYMIND_UPSTREAM_URL:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${BRAIN_API_HOST_PORT:-8002}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - sentinel-net
+
+  brain-worker:
+    build:
+      context: .
+      dockerfile: docker/brain-worker.Dockerfile
+    image: sentinelops/brain-worker:local
+    container_name: sentinel-brain-worker
+    restart: unless-stopped
+    depends_on:
+      localstack:
+        condition: service_healthy
+      brain-api:
+        condition: service_healthy
+    environment:
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
+      AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL:-http://localstack:4566}
+      SQS_TELEMETRY_QUEUE_NAME: ${SQS_TELEMETRY_QUEUE_NAME:-sentinel-telemetry-queue}
+      SQS_TELEMETRY_DLQ_NAME: ${SQS_TELEMETRY_DLQ_NAME:-sentinel-telemetry-dlq}
+      BRAIN_API_URL: ${BRAIN_API_URL:-http://brain-api:8000}
+      WORKER_POLL_INTERVAL_SECONDS: ${WORKER_POLL_INTERVAL_SECONDS:-2}
+      WORKER_METRICS_PORT: 9102
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${BRAIN_WORKER_HOST_PORT:-9102}:9102"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9102/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - sentinel-net
+
+  ai-triage:
+    build:
+      context: .
+      dockerfile: docker/ai-triage.Dockerfile
+    image: sentinelops/ai-triage:local
+    container_name: sentinel-ai-triage
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      BEDROCK_ENABLED: ${BEDROCK_ENABLED:-false}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-anthropic.claude-3-haiku-20240307-v1:0}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      SENTINEL_BRAIN_RCA_URL: ${SENTINEL_BRAIN_RCA_URL:-}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-sentinelops}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel_local_dev_pw}
+    ports:
+      - "${AI_TRIAGE_HOST_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/api/v1/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - sentinel-net
+
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/gateway.Dockerfile
+    image: sentinelops/gateway:local
+    container_name: sentinel-gateway
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+      brain-api:
+        condition: service_healthy
+    environment:
+      SENTINEL_ENV: ${SENTINEL_ENV:-local}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-sentinelops}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel_local_dev_pw}
+      INTEGRATION_MODE: ${INTEGRATION_MODE:-local}
+      PAYGUARD_UPSTREAM_URL: ${PAYGUARD_UPSTREAM_URL:-}
+      BRAIN_API_URL: ${BRAIN_API_URL:-http://brain-api:8000}
+      AI_TRIAGE_URL: http://ai-triage:8090
+      GATEWAY_WEBHOOK_SECRET: ${GATEWAY_WEBHOOK_SECRET:-local-dev-webhook-secret-change-in-prod}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ENDPOINT_URL: ${AWS_ENDPOINT_URL:-http://localstack:4566}
+      SQS_TELEMETRY_QUEUE_NAME: ${SQS_TELEMETRY_QUEUE_NAME:-sentinel-telemetry-queue}
+      SQS_ENABLED: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${GATEWAY_HOST_PORT:-8082}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 25s
+    networks:
+      - sentinel-net
+
+  alertmanager:
+    build:
+      context: .
+      dockerfile: docker/alertmanager.Dockerfile
+    image: sentinelops/alertmanager:local
+    container_name: sentinel-alertmanager
+    restart: unless-stopped
+    ports:
+      - "${ALERTMANAGER_HOST_PORT:-9093}:9093"
+    volumes:
+      - sentinel_alertmanager_data:/alertmanager
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:9093/-/healthy || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sentinel-net
+
+  prometheus:
+    build:
+      context: .
+      dockerfile: docker/prometheus.Dockerfile
+    image: sentinelops/prometheus:local
+    container_name: sentinel-prometheus
+    restart: unless-stopped
+    depends_on:
+      - gateway
+      - brain-api
+      - brain-worker
+      - ai-triage
+      - alertmanager
+    ports:
+      - "${PROMETHEUS_HOST_PORT:-9092}:9090"
+    volumes:
+      - sentinel_prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:9090/-/healthy || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sentinel-net
+
+  grafana:
+    build:
+      context: .
+      dockerfile: docker/grafana.Dockerfile
+    image: sentinelops/grafana:local
+    container_name: sentinel-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-sentinel_grafana_local}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "${GRAFANA_HOST_PORT:-3002}:3000"
+    volumes:
+      - sentinel_grafana_data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sentinel-net
+
+volumes:
+  sentinel_postgres_data:
+  sentinel_localstack_data:
+  sentinel_prometheus_data:
+  sentinel_grafana_data:
+  sentinel_alertmanager_data:
+
+networks:
+  sentinel-net:
+    driver: bridge

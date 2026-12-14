@@ -1,0 +1,163 @@
+name: Sentinel Ops — Main Branch CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+jobs:
+  build-scan-push:
+    name: Build, Scan & Push Images to ECR
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.sha_tag }}
+      registry: ${{ steps.login-ecr.outputs.registry }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set Git SHA image tag
+        id: meta
+        run: echo "sha_tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, Trivy-scan, and Push Service Images
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ steps.meta.outputs.sha_tag }}
+          PREFIX: ${{ vars.ECR_PREFIX || 'sentinel-ops-dev' }}
+        run: |
+          for svc in gateway brain-api brain-worker ai-triage; do
+            IMAGE="$ECR_REGISTRY/${PREFIX}-${svc}:${IMAGE_TAG}"
+            docker build -f "docker/${svc}.Dockerfile" -t "$IMAGE" .
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.1 image --exit-code 1 --severity CRITICAL --ignore-unfixed "$IMAGE"
+            docker push "$IMAGE"
+          done
+
+  deploy-dev:
+    name: Deploy to EKS Dev
+    needs: build-scan-push
+    runs-on: ubuntu-latest
+    environment:
+      name: dev
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Update kubeconfig for Dev EKS
+        run: aws eks update-kubeconfig --name "${{ vars.EKS_CLUSTER_DEV || 'sentinel-ops-dev-eks' }}" --region "${{ env.AWS_REGION }}"
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - name: Helm Upgrade Dev with Atomic Rollback
+        env:
+          ECR_REGISTRY: ${{ needs.build-scan-push.outputs.registry }}
+          IMAGE_TAG: ${{ needs.build-scan-push.outputs.image_tag }}
+        run: |
+          helm upgrade --install sentinel-gateway charts/gateway \
+            -n sentinel-dev --create-namespace \
+            -f charts/gateway/values-dev.yaml \
+            --set image.repository="${ECR_REGISTRY}/sentinel-ops-dev-gateway" \
+            --set image.tag="${IMAGE_TAG}" \
+            --atomic --wait --timeout 5m
+
+          helm upgrade --install sentinel-brain charts/brain \
+            -n sentinel-dev --create-namespace \
+            -f charts/brain/values-dev.yaml \
+            --set api.image.repository="${ECR_REGISTRY}/sentinel-ops-dev-brain-api" \
+            --set api.image.tag="${IMAGE_TAG}" \
+            --set worker.image.repository="${ECR_REGISTRY}/sentinel-ops-dev-brain-worker" \
+            --set worker.image.tag="${IMAGE_TAG}" \
+            --atomic --wait --timeout 5m
+
+      - name: Verify Rollout & Run Smoke Tests
+        run: |
+          kubectl rollout status deployment/sentinel-gateway -n sentinel-dev --timeout=180s
+          kubectl rollout status deployment/sentinel-brain-api -n sentinel-dev --timeout=180s
+          bash scripts/smoke-test.sh dev
+
+  deploy-prod:
+    name: Deploy to EKS Prod (Manual Approval)
+    needs: [build-scan-push, deploy-dev]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PROD_DEPLOY_ROLE_ARN || vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Update kubeconfig for Prod EKS
+        run: aws eks update-kubeconfig --name "${{ vars.EKS_CLUSTER_PROD || 'sentinel-ops-prod-eks' }}" --region "${{ env.AWS_REGION }}"
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+
+      - name: Deploy Production Releases
+        id: deploy
+        env:
+          ECR_REGISTRY: ${{ needs.build-scan-push.outputs.registry }}
+          IMAGE_TAG: ${{ needs.build-scan-push.outputs.image_tag }}
+        run: |
+          helm upgrade --install sentinel-gateway charts/gateway \
+            -n sentinel-prod --create-namespace \
+            -f charts/gateway/values-prod.yaml \
+            --set image.repository="${ECR_REGISTRY}/sentinel-ops-prod-gateway" \
+            --set image.tag="${IMAGE_TAG}" \
+            --wait --timeout 5m
+
+          helm upgrade --install sentinel-brain charts/brain \
+            -n sentinel-prod --create-namespace \
+            -f charts/brain/values-prod.yaml \
+            --set api.image.repository="${ECR_REGISTRY}/sentinel-ops-prod-brain-api" \
+            --set api.image.tag="${IMAGE_TAG}" \
+            --set worker.image.repository="${ECR_REGISTRY}/sentinel-ops-prod-brain-worker" \
+            --set worker.image.tag="${IMAGE_TAG}" \
+            --wait --timeout 5m
+
+      - name: Verify Production Rollout
+        id: verify
+        run: |
+          kubectl rollout status deployment/sentinel-gateway -n sentinel-prod --timeout=180s
+          kubectl rollout status deployment/sentinel-brain-api -n sentinel-prod --timeout=180s
+          bash scripts/smoke-test.sh prod
+
+      - name: Automatic Rollback on Deployment or Verification Failure
+        if: failure()
+        run: |
+          echo "Production rollout failed — triggering automatic Helm rollback..."
+          helm rollback sentinel-gateway -n sentinel-prod || true
+          helm rollback sentinel-brain -n sentinel-prod || true
+          exit 1

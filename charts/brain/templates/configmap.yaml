@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sentinel-brain-config
+  labels:
+    {{- include "brain.labels" . | nindent 4 }}
+data:
+  INTEGRATION_MODE: {{ .Values.config.integrationMode | quote }}
+  FACTORYMIND_UPSTREAM_URL: {{ .Values.config.factorymindUpstreamUrl | quote }}
+  AWS_REGION: {{ .Values.config.awsRegion | quote }}
+  SQS_TELEMETRY_QUEUE_NAME: {{ .Values.config.sqsQueueName | quote }}
+  SQS_TELEMETRY_DLQ_NAME: {{ .Values.config.sqsDlqName | quote }}
+  BRAIN_API_URL: "http://sentinel-brain-api:{{ .Values.api.service.port }}"
+  WORKER_METRICS_PORT: {{ .Values.worker.metricsPort | quote }}
+  WORKER_POLL_INTERVAL_SECONDS: {{ .Values.worker.pollIntervalSeconds | quote }}

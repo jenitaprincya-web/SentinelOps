@@ -1,0 +1,22 @@
+api:
+  replicaCount: 1
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+  pdb:
+    enabled: false
+
+worker:
+  replicaCount: 1
+  keda:
+    enabled: true
+    minReplicaCount: 1
+    maxReplicaCount: 5
+    queueLength: "10"
+  pdb:
+    enabled: false
+
+config:
+  sqsQueueName: sentinel-ops-dev-telemetry-queue
+  sqsDlqName: sentinel-ops-dev-telemetry-dlq

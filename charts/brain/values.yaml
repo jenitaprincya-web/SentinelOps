@@ -1,0 +1,78 @@
+api:
+  replicaCount: 2
+  image:
+    repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/sentinel-ops-dev-brain-api
+    tag: "sha-latest"
+    pullPolicy: IfNotPresent
+  serviceAccount:
+    create: true
+    name: sentinel-brain-api
+    irsaRoleArn: ""
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      cpu: 150m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+worker:
+  replicaCount: 1
+  image:
+    repository: 000000000000.dkr.ecr.us-east-1.amazonaws.com/sentinel-ops-dev-brain-worker
+    tag: "sha-latest"
+    pullPolicy: IfNotPresent
+  serviceAccount:
+    create: true
+    name: sentinel-brain-worker
+    irsaRoleArn: ""
+  metricsPort: 9102
+  pollIntervalSeconds: "2"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 400m
+      memory: 384Mi
+  keda:
+    enabled: true
+    minReplicaCount: 1
+    maxReplicaCount: 10
+    queueLength: "5"
+    awsRegion: us-east-1
+    queueUrl: "https://sqs.us-east-1.amazonaws.com/000000000000/sentinel-ops-dev-telemetry-queue"
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+config:
+  integrationMode: local
+  factorymindUpstreamUrl: ""
+  awsRegion: us-east-1
+  sqsQueueName: sentinel-ops-dev-telemetry-queue
+  sqsDlqName: sentinel-ops-dev-telemetry-dlq
+
+ingress:
+  enabled: false
+  className: alb
+  host: brain.sentinelops.local
+
+networkPolicy:
+  enabled: true
+
+externalSecrets:
+  enabled: true
+  secretStoreName: aws-secretsmanager
+  remoteSecretKey: sentinel-ops-dev/integration/upstreams

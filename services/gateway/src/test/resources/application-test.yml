@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:sentineltest;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+sentinel:
+  integration:
+    mode: local
+    brain-api-url: ""
+    ai-triage-url: ""
+    webhook-secret: test-webhook-secret
+  aws:
+    sqs-enabled: false

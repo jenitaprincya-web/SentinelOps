@@ -1,0 +1,54 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: sentinel-gateway
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:sentinelops}
+    username: ${POSTGRES_USER:sentinel}
+    password: ${POSTGRES_PASSWORD:sentinel_local_dev_pw}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 5000
+      maximum-pool-size: 10
+      initialization-fail-timeout: -1
+  sql:
+    init:
+      mode: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      environment: ${SENTINEL_ENV:local}
+
+sentinel:
+  integration:
+    mode: ${INTEGRATION_MODE:local}
+    payguard-upstream-url: ${PAYGUARD_UPSTREAM_URL:}
+    brain-api-url: ${BRAIN_API_URL:http://brain-api:8000}
+    ai-triage-url: ${AI_TRIAGE_URL:http://ai-triage:8090}
+    webhook-secret: ${GATEWAY_WEBHOOK_SECRET:local-dev-webhook-secret-change-in-prod}
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    endpoint-url: ${AWS_ENDPOINT_URL:}
+    sqs-queue-name: ${SQS_TELEMETRY_QUEUE_NAME:sentinel-telemetry-queue}
+    sqs-enabled: ${SQS_ENABLED:true}
+
+logging:
+  level:
+    root: INFO
+    io.sentinelops: ${LOG_LEVEL:INFO}

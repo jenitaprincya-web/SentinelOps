@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: sentinel-brain-api
+  labels:
+    app.kubernetes.io/name: sentinel-brain-api
+    {{- include "brain.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.api.service.type }}
+  ports:
+    - port: {{ .Values.api.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: sentinel-brain-api
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sentinel-brain-worker
+  labels:
+    app.kubernetes.io/name: sentinel-brain-worker
+    {{- include "brain.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.worker.metricsPort }}
+      targetPort: metrics
+      protocol: TCP
+      name: metrics
+  selector:
+    app.kubernetes.io/name: sentinel-brain-worker

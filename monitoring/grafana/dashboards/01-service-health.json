@@ -1,0 +1,97 @@
+{
+  "uid": "sentinel-service-health",
+  "title": "01 - Sentinel Service Health",
+  "tags": ["sentinel-ops", "service-health", "sre"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Platform Availability (%)",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "avg(up{job=~\"sentinel-.*\"}) * 100",
+          "legendFormat": "Availability"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}}
+    },
+    {
+      "id": 2,
+      "title": "Gateway Telemetry Request Rate (req/s)",
+      "type": "timeseries",
+      "gridPos": {"h": 6, "w": 9, "x": 6, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum(rate(sentinel_gateway_telemetry_ingested_total[1m]))",
+          "legendFormat": "Ingest req/s"
+        },
+        {
+          "expr": "sum(rate(http_server_requests_seconds_count{application=\"sentinel-gateway\"}[1m]))",
+          "legendFormat": "All HTTP req/s"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 3,
+      "title": "Gateway Error Rate (err/s)",
+      "type": "timeseries",
+      "gridPos": {"h": 6, "w": 9, "x": 15, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "sum(rate(sentinel_gateway_errors_total[1m]))",
+          "legendFormat": "Downstream errors/s"
+        },
+        {
+          "expr": "sum(rate(http_server_requests_seconds_count{application=\"sentinel-gateway\",status=~\"5..\"}[1m]))",
+          "legendFormat": "HTTP 5xx/s"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}}
+    },
+    {
+      "id": 4,
+      "title": "Gateway Request Latency (p50 / p95 / p99)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 16, "x": 0, "y": 6},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(sentinel_gateway_request_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(sentinel_gateway_request_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(sentinel_gateway_request_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p99"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 5,
+      "title": "Service Scrape Status (UP=1 / DOWN=0)",
+      "type": "table",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 6},
+      "datasource": {"type": "prometheus", "uid": "sentinel-prometheus"},
+      "targets": [
+        {
+          "expr": "up{job=~\"sentinel-.*\"}",
+          "format": "table",
+          "instant": true
+        }
+      ]
+    }
+  ]
+}

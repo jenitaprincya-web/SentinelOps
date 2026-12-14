@@ -1,0 +1,22 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ["alertname", "severity", "service"]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+  receiver: "sentinel-gateway-webhook"
+
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: "sentinel-gateway-webhook"
+      continue: false
+
+receivers:
+  - name: "sentinel-gateway-webhook"
+    webhook_configs:
+      - url: "http://gateway:8080/api/v1/webhooks/alerts"
+        send_resolved: true
+        max_alerts: 10

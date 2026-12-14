@@ -1,0 +1,8 @@
+{
+  "repository": "SentinelOps",
+  "workflow": "Pull Request CI",
+  "branch": "feature/keda-sqs-autoscaler",
+  "commit_sha": "7f3a91c",
+  "step_name": "Integration Tests",
+  "logs": "2026-12-15T01:14:22Z INFO Connecting to postgres://sentinel:DemoSecretPass123!@postgres:5432/sentinelops\n2026-12-15T01:14:23Z DEBUG Using AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n2026-12-15T01:14:25Z ERROR psycopg.OperationalError: connection to server at \"postgres\" (172.18.0.4), port 5432 failed: Connection refused\n2026-12-15T01:14:25Z FATAL tests/integration/test_e2e_stack.py::test_telemetry_pipeline FAILED\nProcess completed with exit code 1."
+}
